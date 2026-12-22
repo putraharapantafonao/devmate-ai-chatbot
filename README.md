@@ -1,55 +1,69 @@
-# 🚀 DevMate AI - Your Pair Programming Partner
+# DevMate AI
 
-DevMate AI adalah chatbot cerdas berbasis *Large Language Model* (LLM) yang dirancang khusus untuk menjadi asisten produktivitas bagi *developer*. Aplikasi ini dapat membantu memecahkan masalah (*debugging*), merancang arsitektur aplikasi, dan memberikan *best practice* seputar pengembangan Web dan Mobile.
+Asisten coding berbasis AI untuk membantu developer melakukan debugging, review kode, memahami kode, dan menulis dokumentasi.
 
-Proyek ini dibuat sebagai **Final Project** untuk program **Maju Bareng AI**.
+**Demo:** https://devmate-ai-chatbot.streamlit.app/
 
-## ✨ Fitur Utama
-- 🧠 **Domain Pengetahuan Spesifik:** Dioptimalkan untuk menjawab pertanyaan seputar *Full-Stack Web Development* dan *Mobile Engineering* (seperti Laravel, Flutter, Kotlin, PHP, Tailwind CSS, JavaScript, dan Python).
-- 💬 **Gaya Bahasa Senior Developer:** Santai, praktis, dan *straight to the point*.
-- 💾 **Context-Aware (Memory):** Mengingat konteks percakapan sebelumnya sehingga obrolan lebih mengalir (dibatasi 10 pesan terakhir untuk optimasi token).
-- 🎨 **Premium UI/UX:** Antarmuka interaktif yang diperbarui dengan desain *Premium Dark Mode*, tipografi modern, avatar kustom, panel sidebar, dan tata letak yang bersih.
-- 🛡️ **Error Handling yang Kuat:** Dilengkapi penanganan *error* untuk status API *High Demand* (503) atau *Quota Exceeded* (429) dengan UI *feedback* yang estetik.
+Proyek ini dibuat sebagai Final Project program **Maju Bareng AI**.
 
-## 🛠️ Teknologi yang Digunakan
-- **Python 3.11+**
-- **Streamlit** (Frontend / UI Framework)
-- **LangChain** (LLM Framework & Prompt Templating)
-- **Google Gemini API** (Core LLM - `gemini-3.5-flash-lite`)
+![Tampilan DevMate AI](screenshot.png)
 
-## 🚀 Cara Menjalankan Secara Lokal
+## Fitur
 
-1. Clone repositori ini:
-   ```bash
-   git clone https://github.com/putraharapantafonao/devmate-ai-chatbot.git
-   cd devmate-ai-chatbot
+- **5 mode kerja:** Chat umum, Debug error, Review kode, Jelaskan kode, dan Buat dokumentasi.
+- **Pilihan model:** Cepat (`gemini-3.5-flash-lite`) atau Pintar (`gemini-3.8-flash`).
+- **Lampiran file kode** hingga 1 MB (20.000 karakter pertama dibaca).
+- **Jawaban streaming** dan tombol buat ulang jawaban.
+- **Riwayat percakapan** selama sesi browser, bisa diunduh sebagai Markdown.
+- **Batas pemakaian:** 5 pertanyaan per menit, 30 per sesi, dan 200 per hari untuk semua pengguna.
+
+## Teknologi
+
+Python, Streamlit, LangChain, dan Google Gemini API.
+
+## Menjalankan secara lokal
+
+Butuh Python 3.12 (3.13 dan 3.14 juga dipilih oleh `jalankan.bat`) dan API key dari [Google AI Studio](https://aistudio.google.com/apikey).
+
+```bash
+git clone https://github.com/putraharapantafonao/devmate-ai-chatbot.git
+cd devmate-ai-chatbot
+```
+
+Buat file `.env` di folder proyek:
+
+```env
+GOOGLE_API_KEY=isi_api_key_kamu
+```
+
+**Windows:** klik dua kali `jalankan.bat`.
+
+**Mac/Linux:**
+
+```bash
+python3.12 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+streamlit run app.py
+```
+
+## Deploy ke Streamlit Community Cloud
+
+1. Buat app baru dari repo ini dengan file utama `app.py` dan Python 3.12.
+2. Isi **Secrets**:
+   ```toml
+   GOOGLE_API_KEY = "isi_api_key_kamu"
    ```
 
-2. Buat Virtual Environment (Opsional tapi direkomendasikan):
-   ```bash
-   python -m venv env
-   env\Scripts\activate  # Untuk Windows
-   # source env/bin/activate  # Untuk Mac/Linux
-   ```
+## Struktur proyek
 
-3. Install dependensi:
-   ```bash
-   pip install -r requirements.txt
-   ```
+```
+app.py                   Aplikasi utama
+.streamlit/config.toml   Tema dan batas ukuran unggahan
+requirements.txt         Dependensi
+jalankan.bat             Menjalankan aplikasi di Windows
+```
 
-4. Konfigurasi Environment Variables:
-   Buat file `.env` di direktori utama, lalu tambahkan API Key Google Gemini Anda:
-   ```env
-   GOOGLE_API_KEY=your_google_api_key_here
-   ```
+## Catatan privasi
 
-5. Jalankan aplikasi Streamlit:
-   ```bash
-   streamlit run app.py
-   ```
-
-[![Open in Streamlit](https://static.streamlit.io/badges/streamlit_badge_black_white.svg)](https://devmate-ai-chatbot.streamlit.app/)
-
-<p align="center">
-  <img src="screenshot.png" alt="DevMate AI Screenshot" width="600">
-</p>
+Pertanyaan dan file yang dikirim diteruskan ke Google Gemini. Jangan memasukkan password, API key, atau data rahasia.
