@@ -1,155 +1,162 @@
-import streamlit as st
 import os
+import time
+from datetime import date
+
+import streamlit as st
 from dotenv import load_dotenv
 from langchain_google_genai import ChatGoogleGenerativeAI
-from langchain_core.prompts import PromptTemplate
 
-# Load API Key
 load_dotenv()
+st.set_page_config(page_title="DevMate AI", page_icon=":material/terminal:", initial_sidebar_state="expanded")
 
-# Konfigurasi Halaman Streamlit
-st.set_page_config(page_title="DevMate AI", page_icon="🚀", layout="wide", initial_sidebar_state="expanded")
+MODEL = {"Cepat": "gemini-3.5-flash-lite", "Pintar": "gemini-3.8-flash"}
 
-# Kustomisasi CSS untuk UI Premium
+# nama mode: (ikon, instruksi untuk AI, judul, contoh pertanyaan)
+MODE = {
+    "Chat umum": (":material/chat:", "Jawab pertanyaan pemrograman secara praktis.", "Mau bangun apa hari ini?",
+                  ["Desain REST API yang baik itu seperti apa?", "Struktur folder Flutter untuk proyek menengah?"]),
+    "Debug error": (":material/bug_report:", "Cari akar masalah, jelaskan penyebabnya, beri kode perbaikan.", "Tempel error-nya di sini.",
+                    ["Cara melacak error 500 di Laravel?", "Kenapa muncul 'null check operator' di Flutter?"]),
+    "Review kode": (":material/rule:", "Review kode: bug, keamanan, performa, keterbacaan. Urutkan dari yang paling penting.", "Kirim kodenya, saya review.",
+                    ["Apa checklist review untuk controller Laravel?", "Celah keamanan umum di PHP?"]),
+    "Jelaskan kode": (":material/school:", "Jelaskan kode atau konsep dengan bahasa sederhana dan contoh kecil.", "Bagian mana yang membingungkan?",
+                      ["Jelaskan async/await di JavaScript", "Apa itu dependency injection?"]),
+    "Buat dokumentasi": (":material/description:", "Tulis dokumentasi Markdown yang siap dipakai.", "Dokumentasi tanpa pusing.",
+                         ["Buatkan template README proyek", "Format dokumentasi endpoint API?"]),
+}
+
 st.markdown("""
-    <style>
-    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap');
-    
-    html, body, [class*="css"] {
-        font-family: 'Inter', sans-serif;
-    }
-    
-    /* Background gradient for the main app */
-    .stApp {
-        background: linear-gradient(135deg, #0b0f19 0%, #1a1b26 100%);
-        color: #f8fafc;
-    }
-
-    /* Style for the chat input */
-    .stChatInputContainer {
-        border-radius: 12px;
-        background-color: #1f2937 !important;
-        border: 1px solid #374151 !important;
-        box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
-    }
-    
-    /* Chat bubbles styling */
-    [data-testid="stChatMessage"] {
-        background-color: rgba(31, 41, 55, 0.4);
-        border-radius: 10px;
-        padding: 10px 15px;
-        margin-bottom: 15px;
-        border: 1px solid rgba(255, 255, 255, 0.05);
-    }
-
-    /* Pastikan teks penjelasan (Markdown) sangat terang dan jelas */
-    [data-testid="stMarkdownContainer"] p, 
-    [data-testid="stMarkdownContainer"] li {
-        color: #ffffff !important;
-        font-size: 15px;
-        line-height: 1.6;
-    }
-    
-    /* Header juga dibuat putih terang */
-    h1, h2, h3, h4, h5, h6 {
-        color: #ffffff !important;
-    }
-    
-    /* Custom divider */
-    hr {
-        border-color: rgba(255, 255, 255, 0.1) !important;
-    }
-    
-    /* Sidebar styling */
-    [data-testid="stSidebar"] {
-        background-color: rgba(17, 24, 39, 0.95);
-        border-right: 1px solid rgba(255,255,255,0.05);
-    }
-    </style>
+<style>
+.block-container { max-width: 800px; padding-top: 3.5rem; }
+.st-key-contoh button { min-height: 4.5rem; background: #182438; }
+.st-key-contoh button:hover { border-color: #F5B547; }
+[data-testid="stChatMessage"] { padding: 1rem 1.1rem; }
+[data-testid="stChatMessage"]:has([data-testid="stChatMessageAvatarUser"]) { background: #182438; }
+</style>
 """, unsafe_allow_html=True)
 
-# Sidebar
+# Batas pemakaian supaya kuota API tidak habis
+PER_MENIT, PER_SESI, PER_HARI, MAKS_KARAKTER = 5, 30, 200, 20000
+
+
+@st.cache_resource
+def pemakaian_harian():  # dipakai bersama oleh semua pengunjung
+    return {"tanggal": date.today(), "jumlah": 0}
+
+
+def cek_batas():
+    harian = pemakaian_harian()
+    if harian["tanggal"] != date.today():
+        harian.update(tanggal=date.today(), jumlah=0)
+    if harian["jumlah"] >= PER_HARI:
+        return "Kuota harian aplikasi sudah habis. Coba lagi besok."
+    waktu = st.session_state.get("waktu", [])
+    if len(waktu) >= PER_SESI:
+        return "Batas pertanyaan untuk sesi ini sudah tercapai."
+    if sum(time.time() - t < 60 for t in waktu) >= PER_MENIT:
+        return "Terlalu cepat. Tunggu sekitar satu menit."
+
+
+def ulang_jawaban():
+    if not cek_batas():
+        chat = state.chats[state.aktif]
+        chat.pop()
+        state.contoh = chat.pop()["content"]
+
+
+state = st.session_state
+state.setdefault("waktu", [])
+state.setdefault("chats", [[]])
+state.setdefault("aktif", 0)
+
+
+def chat_baru():
+    if state.chats[-1]:
+        state.chats.append([])
+    state.aktif = len(state.chats) - 1
+
+
+def buka_chat(i):
+    state.aktif = i
+
+
+def pilih_contoh(teks):
+    state.contoh = teks
+
+
 with st.sidebar:
-    st.image("https://cdn-icons-png.flaticon.com/512/2809/2809336.png", width=60)
-    st.title("DevMate AI")
-    st.markdown("---")
-    st.markdown("🤖 **AI Model:** Gemini 2.5 Flash")
-    st.markdown("👨‍💻 **Role:** Senior Full-Stack Engineer")
-    st.markdown("🎯 **Focus:** Clean Code & Best Practices")
-    st.markdown("---")
-    if st.button("🗑️ Hapus Percakapan", use_container_width=True):
-        st.session_state.messages = []
-        st.rerun()
-    st.markdown("<br><br>", unsafe_allow_html=True)
-    st.caption("© 2026 DevMate AI - Your Pair Programming Partner")
+    st.header("DevMate AI")
+    st.button("Percakapan baru", icon=":material/add:", type="primary", width="stretch", on_click=chat_baru)
+    mode = st.radio("Mode", list(MODE), format_func=lambda m: f"{MODE[m][0]} {m}")
+    model = MODEL[st.selectbox("Model", list(MODEL))]
+    st.caption(model)
 
-# Header Area
-col1, col2 = st.columns([1, 8])
-with col1:
-    st.markdown("<h1 style='text-align: right; margin-top:-15px;'>🚀</h1>", unsafe_allow_html=True)
-with col2:
-    st.markdown("<h1 style='margin-bottom:-10px;'>DevMate AI</h1>", unsafe_allow_html=True)
-    st.caption("Asisten Produktivitas Developer: Solusi Cepat untuk Debugging & Best Practice Code")
+    st.subheader("Riwayat")
+    for i in reversed(range(len(state.chats))):
+        if state.chats[i]:
+            judul = state.chats[i][0]["content"].split("\n")[0][:32]
+            st.button(judul, key=f"chat{i}", width="stretch", on_click=buka_chat, args=(i,),
+                      type="secondary" if i == state.aktif else "tertiary")
 
-st.divider()
+    wadah_unduh = st.empty()
 
-# Inisialisasi LLM
-llm = ChatGoogleGenerativeAI(model="gemini-2.5-flash", temperature=0.7)
+if not (os.getenv("GOOGLE_API_KEY") or os.getenv("GEMINI_API_KEY")):
+    st.error("GOOGLE_API_KEY belum diisi. Tambahkan di file .env (lokal) atau Secrets (Streamlit Cloud).", icon=":material/key:")
+    st.stop()
 
-# Inisialisasi Session State
-if "messages" not in st.session_state:
-    st.session_state.messages = []
+pesan = state.chats[state.aktif]
+kiriman = st.chat_input("Tulis pertanyaan atau lampirkan file kode", accept_file=True,
+                        file_type=["py", "php", "js", "ts", "dart", "kt", "java", "html", "css", "json", "sql", "txt", "md", "log"])
+teks = state.pop("contoh", None)
+if kiriman:
+    teks = kiriman.text or "Tolong periksa file ini."
+    for f in kiriman.files:
+        isi = f.getvalue().decode("utf-8", errors="replace")[:20000]
+        teks += f"\n\n**{f.name}**\n~~~~\n{isi}\n~~~~"
 
-# Menampilkan ucapan selamat datang jika belum ada pesan
-if len(st.session_state.messages) == 0:
-    st.info("👋 Halo! Saya DevMate AI. Ada masalah kode yang ingin diselesaikan hari ini? Silakan ketikkan pertanyaan di bawah.", icon="💡")
+ikon, instruksi, judul, contoh = MODE[mode]
+if not pesan and not teks:
+    st.title(judul)
+    st.caption(f"Mode {mode.lower()}. Pilih contoh atau tulis pertanyaanmu sendiri.")
+    with st.container(key="contoh"):
+        for kolom, c in zip(st.columns(2), contoh):
+            kolom.button(c, width="stretch", on_click=pilih_contoh, args=(c,))
 
-# Tampilkan riwayat pesan
-for message in st.session_state.messages:
-    avatar = "👨‍💻" if message["role"] == "user" else "🤖"
-    with st.chat_message(message["role"], avatar=avatar):
-        st.markdown(message["content"])
+AVATAR = {"user": ":material/person:", "assistant": ":material/terminal:"}
+for m in pesan:
+    with st.chat_message(m["role"], avatar=AVATAR[m["role"]]):
+        st.markdown(m["content"])
 
-# Kolom Input Chat
-user_input = st.chat_input("Tanya seputar error kode, arsitektur aplikasi, atau best practice...")
+if teks and (alasan := cek_batas() or (len(teks) > MAKS_KARAKTER and "Pesan terlalu panjang. Kirim bagian yang penting saja.")):
+    st.warning(alasan, icon=":material/hourglass_top:")
+elif teks:
+    state.waktu.append(time.time())
+    pemakaian_harian()["jumlah"] += 1
+    riwayat = "".join(f"{m['role']}: {m['content']}\n" for m in pesan[-10:])
+    pesan.append({"role": "user", "content": teks})
+    with st.chat_message("user", avatar=AVATAR["user"]):
+        st.markdown(teks)
 
-if user_input:
-    # 1. Tampilkan pesan user
-    st.session_state.messages.append({"role": "user", "content": user_input})
-    with st.chat_message("user", avatar="👨‍💻"):
-        st.markdown(user_input)
+    prompt = (
+        "Kamu DevMate AI, developer senior full-stack dan mobile. Gaya profesional, santai, langsung ke inti, "
+        f"pakai Markdown dan contoh kode modern.\nTugas saat ini: {instruksi}\n\n"
+        f"Riwayat:\n{riwayat}\nPertanyaan: {teks}\nJawaban:"
+    )
+    with st.chat_message("assistant", avatar=AVATAR["assistant"]):
+        try:
+            llm = ChatGoogleGenerativeAI(model=model, max_output_tokens=4096)
+            jawaban = st.write_stream(potongan.text for potongan in llm.stream(prompt))
+            pesan.append({"role": "assistant", "content": jawaban})
+            st.rerun()
+        except Exception as e:
+            print(f"Gemini error: {e}")  # detail hanya di log server
+            sibuk = "429" in str(e) or "503" in str(e)
+            st.error("Server AI sedang sibuk. Coba lagi sebentar." if sibuk else "Gagal mendapat jawaban. Coba lagi.",
+                     icon=":material/error:")
 
-    # 2. Susun Riwayat Percakapan (batasi 10 pesan terakhir)
-    chat_history = ""
-    for msg in st.session_state.messages[-11:-1]:
-        role = "Developer" if msg["role"] == "user" else "DevMate AI"
-        chat_history += f"{role}: {msg['content']}\n"
+if pesan and pesan[-1]["role"] == "assistant":
+    st.button("Buat ulang jawaban", icon=":material/refresh:", type="tertiary", on_click=ulang_jawaban)
 
-    # 3. Merancang Prompt Template
-    template = """
-    Kamu adalah DevMate AI, seorang asisten produktivitas developer senior. 
-    Kamu ahli dalam pengembangan Full-Stack Web dan Mobile Engineering (Laravel, Flutter, Kotlin, PHP, JS, Python, dll).
-    Gaya bahasamu profesional namun santai, praktis, langsung pada intinya, dan selalu memberikan contoh kode yang efisien dan modern.
-    Format responsmu menggunakan Markdown yang rapi (bold, lists, code blocks).
-    
-    Riwayat Percakapan Sebelumnya:
-    {history}
-    
-    Pertanyaan Developer Saat Ini: {input}
-    Jawaban DevMate AI:
-    """
-    
-    prompt = PromptTemplate(input_variables=["history", "input"], template=template)
-    formatted_prompt = prompt.format(history=chat_history, input=user_input)
-
-    # 4. Request ke LLM
-    with st.chat_message("assistant", avatar="🤖"):
-        with st.spinner("Menganalisa kode & meracik solusi... ☕"):
-            try:
-                response = llm.invoke(formatted_prompt).content
-                st.markdown(response)
-                st.session_state.messages.append({"role": "assistant", "content": response})
-            except Exception as e:
-                st.error("⚠️ Ups, terjadi kesalahan atau server AI sedang penuh. Silakan coba lagi.", icon="🚨")
-                with st.expander("Detail Error (Untuk Developer)"):
-                    st.code(str(e))
+if pesan:
+    wadah_unduh.download_button("Unduh chat ini", "\n\n".join(f"## {m['role']}\n{m['content']}" for m in pesan),
+                                file_name="devmate-chat.md", icon=":material/download:", width="stretch")

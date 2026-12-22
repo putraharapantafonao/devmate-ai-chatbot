@@ -12,10 +12,10 @@ Proyek ini dibuat sebagai **Final Project** untuk program **Maju Bareng AI**.
 - 🛡️ **Error Handling yang Kuat:** Dilengkapi penanganan *error* untuk status API *High Demand* (503) atau *Quota Exceeded* (429) dengan UI *feedback* yang estetik.
 
 ## 🛠️ Teknologi yang Digunakan
-- **Python 3.10+**
+- **Python 3.11+**
 - **Streamlit** (Frontend / UI Framework)
 - **LangChain** (LLM Framework & Prompt Templating)
-- **Google Gemini API** (Core LLM - `gemini-2.5-flash`)
+- **Google Gemini API** (Core LLM - `gemini-3.5-flash-lite`)
 
 ## 🚀 Cara Menjalankan Secara Lokal
 
